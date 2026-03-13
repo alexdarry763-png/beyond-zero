@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Beyond Zero: Absolute</title>
+    <style>
+        :root {
+            --bg: #020617; --card: #0f172a; --accent: #2dd4bf;
+            --admin: #f59e0b; --prestige: #a855f7; --boss: #f43f5e; --text: #f8fafc;
+        }
+
+        body {
+            background-color: var(--bg); color: var(--text);
+            font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; padding: 10px;
+            display: flex; flex-direction: column; align-items: center;
+            overflow-x: hidden; min-height: 100vh; transition: background 0.5s;
+        }
+
+        /* Skins */
+        .skin-epic { --accent: #fbbf24; }
+        .skin-legend { --accent: #a855f7; }
+        .skin-omega { --accent: #f43f5e; }
+
+        .header-bar { width: 100%; max-width: 400px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        #user-display { cursor: pointer; border-bottom: 1px dashed var(--accent); padding-bottom: 2px; }
+        #user-display:hover { color: var(--accent); }
+        
+        .board-container { width: 100%; max-width: 400px; background: rgba(15, 23, 42, 0.7); border: 1px solid #1e293b; border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+        .board-row { display: flex; justify-content: space-between; font-size: 0.7rem; padding: 4px; border-bottom: 1px solid #1e293b; }
+        .board-row.me { color: var(--accent); font-weight: bold; background: rgba(45, 212, 191, 0.1); border-left: 3px solid var(--accent); }
+
+        .stat-card { background: var(--card); padding: 15px; border-radius: 12px; border: 1px solid #1e293b; text-align: center; width: 100%; max-width: 400px; margin-bottom: 8px; box-sizing: border-box; }
+        .lvl-bar { width: 100%; height: 8px; background: #010409; border-radius: 10px; overflow: hidden; margin-top: 8px; }
+        #lvl-fill { height: 100%; background: var(--accent); width: 0%; transition: 0.3s; }
+        
+        #main-btn {
+            width: 130px; height: 130px; border-radius: 50%; background: #000; 
+            border: 4px solid var(--accent); color: var(--accent); font-size: 3rem;
+            cursor: pointer; margin: 15px; transition: 0.1s; box-shadow: 0 0 15px rgba(45, 212, 191, 0.1);
+        }
+        #main-btn:active { transform: scale(0.92); }
+
+        #pet { position: fixed; width: 40px; height: 40px; z-index: 999; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+        .glow { filter: drop-shadow(0 0 15px var(--admin)) brightness(1.5); animation: bounce 0.5s infinite; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+        #admin-panel { position: fixed; top: 60px; right: 15px; width: 240px; background: #000; border: 2px solid var(--admin); border-radius: 12px; z-index: 6000; display: none; padding: 15px; }
+        .adm-btn { background: #111; border: 1px solid var(--admin); color: var(--admin); padding: 8px; font-size: 0.7rem; cursor: pointer; width: 100%; margin-bottom: 5px; border-radius: 4px; }
+
+        .upgrade-row { background: var(--card); padding: 12px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; width: 100%; max-width: 400px; border-left: 4px solid var(--accent); }
+        .buy-btn { background: var(--accent); color: #020617; border: none; padding: 10px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        
+        #auth-screen { position: fixed; inset: 0; background: var(--bg); z-index: 8000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    </style>
+</head>
+<body id="game-body">
+
+    <div id="auth-screen">
+        <h1 style="color:var(--accent); letter-spacing:5px;">BEYOND ZERO</h1>
+        <input type="text" id="user-in" placeholder="OPERATOR_NAME" maxlength="12" style="background:#0f172a; border:1px solid #334155; color:white; padding:15px; border-radius:10px; text-align:center; margin-bottom:20px; width:200px;">
+        <button onclick="boot()" class="buy-btn">INITIALIZE</button>
+    </div>
+
+    <div class="header-bar">
+        <div style="font-size:0.75rem;">OP: <span id="user-display" onclick="renameUser()">---</span></div>
+        <div onclick="reqAdmin()" style="cursor:pointer; opacity: 0.5;">⚙️</div>
+    </div>
+
+    <div id="admin-panel">
+        <button class="adm-btn" onclick="game.score += 1e12; updateUI()">+1 TRILLION</button>
+        <button class="adm-btn" onclick="game.level = 999; updateUI()">MAX LEVEL</button>
+        <button class="adm-btn" onclick="hardReset()" style="color:red">WIPE DATA</button>
+    </div>
+
+    <div class="board-container">
+        <div id="leaderboard"></div>
+    </div>
+
+    <div class="stat-card">
+        <b id="score" style="font-size:2rem;">0</b><br>
+        <small id="eps-display" style="color:var(--accent)">0.0 EPS</small>
+    </div>
+
+    <div class="stat-card">
+        <div style="display:flex; justify-content:space-between;"><small>RANK: <span id="lvl-display">1</span></small><small id="combo-text">COMBO x1.0</small></div>
+        <div class="lvl-bar"><div id="lvl-fill"></div></div>
+    </div>
+
+    <div id="pet" onclick="tapPet()">👾</div>
+    <button id="main-btn" onclick="handleTap()">⚛</button>
+
+    <div class="upgrade-row">
+        <div><b>Mining Node</b><br><small id="auto-cost">10</small></div>
+        <button class="buy-btn" onclick="buyAuto()">BUY</button>
+    </div>
+
+    <div class="upgrade-row">
+        <div><b>Neural Link</b><br><small id="flux-cost">50</small></div>
+        <button class="buy-btn" onclick="buyFlux()">UPGRADE</button>
+    </div>
+
+    <script>
+        let game = {
+            user: "UNKNOWN", score: 0, level: 1, clickPower: 1, multiplier: 1,
+            autoCost: 10, fluxCost: 50, autos: 0, lastSave: Date.now(),
+            combo: 1, comboTimer: 0
+        };
+
+        const rivals = [
+            { name: "X-VOID", score: 1e15, rate: 5e9 },
+            { name: "CYBER_G", score: 1e12, rate: 1e6 },
+            { name: "NEO_88", score: 1e9, rate: 50000 }
+        ];
+
+        let petPos = { x: 50, y: 50 }, target = { x: 50, y: 50 };
+
+        window.boot = () => {
+            const n = document.getElementById('user-in').value.trim();
+            if(n) {
+                load();
+                game.user = n.toUpperCase();
+                document.getElementById('auth-screen').style.display = 'none';
+                document.getElementById('user-display').innerText = game.user;
+                save();
+                setInterval(mainLoop, 100);
+                updateUI();
+            }
+        };
+
+        function renameUser() {
+            const n = prompt("ENTER NEW OPERATOR ID:", game.user);
+            if(n && n.trim().length > 0) {
+                game.user = n.trim().toUpperCase().substring(0,12);
+                document.getElementById('user-display').innerText = game.user;
+                save();
+            }
+        }
+
+        document.addEventListener('mousemove', e => { target.x = e.clientX; target.y = e.clientY; });
+
+        function mainLoop() {
+            game.score += (game.autos * game.multiplier * game.combo) / 10;
+            rivals.forEach(r => r.score += (r.rate / 10));
+            
+            if(game.comboTimer > 0) game.comboTimer--;
+            else game.combo = Math.max(1, game.combo - 0.05);
+
+            petPos.x += (target.x - petPos.x) * 0.1;
+            petPos.y += (target.y - petPos.y) * 0.1;
+            const p = document.getElementById('pet');
+            p.style.left = (petPos.x - 20) + 'px';
+            p.style.top = (petPos.y - 70) + 'px';
+            
+            updateBoard();
+            updateUI();
+        }
+
+        function handleTap() {
+            game.score += (game.clickPower * game.multiplier * game.combo);
+            game.combo = Math.min(5, game.combo + 0.1);
+            game.comboTimer = 30;
+            updateUI();
+        }
+
+        function updateBoard() {
+            let list = [...rivals, { name: game.user, score: game.score }].sort((a,b) => b.score - a.score);
+            let html = "";
+            list.slice(0, 4).forEach((p, i) => {
+                html += `<div class="board-row ${p.name === game.user ? 'me' : ''}">
+                    <span>#${i+1} ${p.name}</span>
+                    <span>${Math.floor(p.score).toLocaleString()}</span>
+                </div>`;
+            });
+            document.getElementById('leaderboard').innerHTML = html;
+        }
+
+        function updateUI() {
+            let next = Math.floor(100 * Math.pow(game.level, 2.3));
+            document.getElementById('score').innerText = Math.floor(game.score).toLocaleString();
+            document.getElementById('lvl-display').innerText = game.level;
+            document.getElementById('lvl-fill').style.width = Math.min((game.score/next)*100, 100) + "%";
+            document.getElementById('eps-display').innerText = (game.autos * game.multiplier * game.combo).toFixed(1) + " EPS";
+            document.getElementById('combo-text').innerText = "COMBO x" + game.combo.toFixed(1);
+            document.getElementById('auto-cost').innerText = "Cost: " + Math.floor(game.autoCost).toLocaleString();
+            document.getElementById('flux-cost').innerText = "Cost: " + Math.floor(game.fluxCost).toLocaleString();
+            
+            const body = document.getElementById('game-body');
+            body.className = game.level >= 600 ? "skin-omega" : game.level >= 300 ? "skin-legend" : game.level >= 100 ? "skin-epic" : "";
+
+            if(game.score >= next && game.level < 1000) { game.level++; }
+            save();
+        }
+
+        window.buyAuto = () => { if(game.score >= game.autoCost) { game.score -= game.autoCost; game.autos++; game.autoCost *= 1.6; updateUI(); } };
+        window.buyFlux = () => { if(game.score >= game.fluxCost) { game.score -= game.fluxCost; game.clickPower *= 2; game.fluxCost *= 4; updateUI(); } };
+        window.reqAdmin = () => { if(prompt("ACCESS:") === "3742") document.getElementById('admin-panel').style.display = 'block'; };
+        window.hardReset = () => { if(confirm("DELETE ALL DATA?")) { localStorage.clear(); location.reload(); }};
+        function save() { game.lastSave = Date.now(); localStorage.setItem('bz_identity_v1', JSON.stringify(game)); }
+        function load() { let s = localStorage.getItem('bz_identity_v1'); if(s) { let d = JSON.parse(s); game = Object.assign(game, d); } }
+    </script>
+</body>
+</html>
